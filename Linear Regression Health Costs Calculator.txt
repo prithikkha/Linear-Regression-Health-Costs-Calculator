@@ -1,0 +1,48 @@
+import numpy as np
+import pandas as pd
+import tensorflow as tf
+from tensorflow.keras import layers, models
+from sklearn.model_selection import train_test_split
+
+dataset = pd.read_csv("insurance.csv")
+dataset = pd.get_dummies(dataset, columns=["sex", "smoker", "region"], drop_first=True)
+
+labels = dataset.pop("expenses")
+features = dataset.copy()
+
+train_dataset, test_dataset, train_labels, test_labels = train_test_split(
+    features, labels, test_size=0.2, random_state=42
+)
+
+normalizer = layers.Normalization(axis=-1)
+normalizer.adapt(np.array(train_dataset))
+
+model = models.Sequential([
+    normalizer,
+    layers.Dense(1)
+])
+
+model.compile(optimizer=tf.keras.optimizers.Adam(learning_rate=0.1),
+              loss='mae',
+              metrics=['mae'])
+
+history = model.fit(
+    train_dataset,
+    train_labels,
+    epochs=100,
+    verbose=0,
+    validation_split=0.2
+)
+
+loss, mae = model.evaluate(test_dataset, test_labels, verbose=0)
+print(f"Mean Absolute Error on Test Data: {mae:.2f}")
+
+y_pred = model.predict(test_dataset).flatten()
+
+import matplotlib.pyplot as plt
+plt.scatter(test_labels, y_pred, alpha=0.6)
+plt.xlabel("True Expenses ($)")
+plt.ylabel("Predicted Expenses ($)")
+plt.title("Health Cost Prediction")
+plt.plot([0, max(test_labels)], [0, max(test_labels)], color="red")
+plt.show()
